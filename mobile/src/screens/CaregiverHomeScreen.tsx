@@ -9,13 +9,35 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { mockAlerts } from '../services/mockData';
+import {
+  mockAlerts,
+  mockConnectionStatus,
+  mockDevices,
+  mockUser,
+} from '../services/mockData';
 import { Alert } from '../types';
+import { colors } from '../theme/colors';
+import StatusBanner from '../components/StatusBanner';
+
+function severityLabel(severity: Alert['severity']): string {
+  switch (severity) {
+    case 'critical':
+    case 'high':
+      return 'Urgent';
+    case 'medium':
+      return 'Check soon';
+    case 'low':
+      return 'Info';
+    default:
+      return 'Alert';
+  }
+}
 
 export default function CaregiverHomeScreen() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     loadAlerts();
@@ -23,10 +45,12 @@ export default function CaregiverHomeScreen() {
 
   const loadAlerts = async () => {
     try {
+      setLoadError(null);
       await new Promise((resolve) => setTimeout(resolve, 500));
       setAlerts(mockAlerts);
     } catch (error) {
       console.error('Failed to load alerts:', error);
+      setLoadError("We couldn't load this right now. Try again.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -41,15 +65,14 @@ export default function CaregiverHomeScreen() {
   const getSeverityColor = (severity: Alert['severity']) => {
     switch (severity) {
       case 'critical':
-        return '#d32f2f';
       case 'high':
-        return '#f44336';
+        return colors.danger;
       case 'medium':
-        return '#ff9800';
+        return colors.warning;
       case 'low':
-        return '#4CAF50';
+        return colors.brand;
       default:
-        return '#999';
+        return colors.textMuted;
     }
   };
 
@@ -84,48 +107,109 @@ export default function CaregiverHomeScreen() {
     }
   };
 
-  const renderAlert = ({ item }: { item: Alert }) => (
-    <TouchableOpacity
-      style={[styles.alertCard, !item.read && styles.unreadAlert]}
-      onPress={() => console.log('Alert details:', item.id)}
-    >
-      <View style={styles.alertHeader}>
-        <Ionicons
-          name={getSeverityIcon(item.severity)}
-          size={24}
-          color={getSeverityColor(item.severity)}
-        />
-        <Text style={styles.timestamp}>{formatTimestamp(item.timestamp)}</Text>
-      </View>
-      <Text style={styles.alertMessage}>{item.message}</Text>
-      {!item.read && <View style={styles.unreadDot} />}
-    </TouchableOpacity>
-  );
+  const renderAlert = ({ item }: { item: Alert }) => {
+    const label = severityLabel(item.severity);
+    const when = formatTimestamp(item.timestamp);
+    const a11yLabel = [
+      label,
+      item.message,
+      when,
+      item.read ? undefined : 'Unread',
+    ]
+      .filter(Boolean)
+      .join('. ');
+
+    return (
+      <TouchableOpacity
+        style={[styles.alertCard, !item.read && styles.unreadAlert]}
+        onPress={() => console.log('Alert details:', item.id)}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+        accessibilityHint="Opens alert details when available"
+      >
+        <View style={styles.alertHeader}>
+          <View style={styles.severityRow}>
+            <Ionicons
+              name={getSeverityIcon(item.severity)}
+              size={24}
+              color={getSeverityColor(item.severity)}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={[styles.severityLabel, { color: getSeverityColor(item.severity) }]}>
+              {label}
+            </Text>
+            {!item.read && (
+              <View style={styles.newBadge}>
+                <Text style={styles.newBadgeText}>New</Text>
+              </View>
+            )}
+          </View>
+          <Text style={styles.timestamp}>{when}</Text>
+        </View>
+        <Text style={styles.alertMessage}>{item.message}</Text>
+      </TouchableOpacity>
+    );
+  };
 
   const unreadCount = alerts.filter((a) => !a.read).length;
 
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#4CAF50" />
+        <ActivityIndicator
+          size="large"
+          color={colors.brand}
+          accessibilityLabel="Loading alerts"
+        />
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <StatusBanner
+        connection={mockConnectionStatus}
+        devices={mockDevices}
+        personName={mockUser.name.split(' ')[0]}
+      />
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Recent Alerts</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          Recent Alerts
+        </Text>
         {unreadCount > 0 && (
-          <View style={styles.badge}>
+          <View
+            style={styles.badge}
+            accessibilityLabel={`${unreadCount} unread alerts`}
+          >
             <Text style={styles.badgeText}>{unreadCount}</Text>
           </View>
         )}
       </View>
 
-      {alerts.length === 0 ? (
+      {loadError ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="notifications-off-outline" size={64} color="#ccc" />
+          <Text style={styles.errorText} accessibilityRole="alert">
+            {loadError}
+          </Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={loadAlerts}
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+          >
+            <Text style={styles.retryButtonText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : alerts.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons
+            name="notifications-off-outline"
+            size={64}
+            color={colors.textMuted}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
           <Text style={styles.emptyText}>No alerts yet</Text>
           <Text style={styles.emptySubtext}>
             You'll be notified here when something needs your attention
@@ -140,6 +224,7 @@ export default function CaregiverHomeScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
+          accessibilityLabel="Alert list"
         />
       )}
     </View>
@@ -149,7 +234,7 @@ export default function CaregiverHomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.backgroundMuted,
   },
   centerContainer: {
     flex: 1,
@@ -157,21 +242,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.border,
   },
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
   },
   badge: {
-    backgroundColor: '#f44336',
+    backgroundColor: colors.danger,
     borderRadius: 12,
     minWidth: 24,
     height: 24,
@@ -180,7 +265,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   badgeText: {
-    color: '#fff',
+    color: colors.textOnDanger,
     fontSize: 12,
     fontWeight: 'bold',
   },
@@ -188,7 +273,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   alertCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     borderRadius: 8,
     padding: 16,
     marginBottom: 12,
@@ -200,7 +285,7 @@ const styles = StyleSheet.create({
   },
   unreadAlert: {
     borderLeftWidth: 4,
-    borderLeftColor: '#4CAF50',
+    borderLeftColor: colors.unread,
   },
   alertHeader: {
     flexDirection: 'row',
@@ -208,23 +293,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
+  severityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  severityLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  newBadge: {
+    backgroundColor: colors.infoLight,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  newBadgeText: {
+    color: colors.info,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   timestamp: {
     fontSize: 12,
-    color: '#999',
+    color: colors.textMuted,
   },
   alertMessage: {
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
     lineHeight: 22,
-  },
-  unreadDot: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#4CAF50',
   },
   emptyContainer: {
     flex: 1,
@@ -235,13 +332,33 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#999',
+    color: colors.textSecondary,
     marginTop: 16,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#ccc',
+    color: colors.textMuted,
     marginTop: 8,
     textAlign: 'center',
+  },
+  errorText: {
+    fontSize: 16,
+    color: colors.danger,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  retryButton: {
+    backgroundColor: colors.brand,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    color: colors.textOnBrand,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

@@ -35,11 +35,24 @@ export interface MedicationInfo {
   medicalHistory: string[];
 }
 
+export type DeviceKind = 'camera' | 'bathroom_sensor' | 'motion_sensor' | 'other';
+export type DeviceOnlineStatus = 'online' | 'offline' | 'unknown';
+export type ConnectionStatus = 'online' | 'offline' | 'error';
+
+export interface DeviceStatus {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  status: DeviceOnlineStatus;
+}
+
 export interface Settings {
   escalationTimeLimit: number;
   bathroomTimeLimit: number;
   emergencyContacts: EmergencyContact[];
+  /** Prefer showing devices by name; keep id only for pairing internals */
   deviceId?: string;
+  devices?: DeviceStatus[];
 }
 
 export interface CheckInStatus {

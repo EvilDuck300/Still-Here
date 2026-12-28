@@ -10,8 +10,13 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { mockSettings } from '../services/mockData';
-import { Settings, EmergencyContact } from '../types';
+import {
+  mockSettings,
+  mockConnectionStatus,
+} from '../services/mockData';
+import { Settings, EmergencyContact, DeviceStatus } from '../types';
+import { colors } from '../theme/colors';
+import StatusBanner from '../components/StatusBanner';
 
 export default function SettingsScreen() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -70,8 +75,18 @@ export default function SettingsScreen() {
     }
   };
 
+  const deviceStatusLabel = (device: DeviceStatus) => {
+    if (device.status === 'online') return 'Online';
+    if (device.status === 'offline') return 'Offline';
+    return 'Status unknown';
+  };
+
   const renderContact = (contact: EmergencyContact) => (
-    <View key={contact.id} style={styles.contactCard}>
+    <View
+      key={contact.id}
+      style={styles.contactCard}
+      accessibilityLabel={`${contact.name}, ${contact.relationship}, priority ${contact.priority}, ${contact.phone}`}
+    >
       <View style={styles.contactHeader}>
         <View style={styles.priorityBadge}>
           <Text style={styles.priorityText}>{contact.priority}</Text>
@@ -83,12 +98,24 @@ export default function SettingsScreen() {
       </View>
       <View style={styles.contactDetails}>
         <View style={styles.contactDetailRow}>
-          <Ionicons name="call-outline" size={16} color="#666" />
+          <Ionicons
+            name="call-outline"
+            size={16}
+            color={colors.textSecondary}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
           <Text style={styles.contactDetailText}>{contact.phone}</Text>
         </View>
         {contact.email && (
           <View style={styles.contactDetailRow}>
-            <Ionicons name="mail-outline" size={16} color="#666" />
+            <Ionicons
+              name="mail-outline"
+              size={16}
+              color={colors.textSecondary}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <Text style={styles.contactDetailText}>{contact.email}</Text>
           </View>
         )}
@@ -99,7 +126,11 @@ export default function SettingsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#4CAF50" />
+        <ActivityIndicator
+          size="large"
+          color={colors.brand}
+          accessibilityLabel="Loading settings"
+        />
       </View>
     );
   }
@@ -112,124 +143,204 @@ export default function SettingsScreen() {
     );
   }
 
+  const devices = settings.devices ?? [];
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Escalation Settings</Text>
-        <View style={styles.settingRow}>
-          <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>Time before emergency contacts</Text>
-            <Text style={styles.settingDescription}>
-              How long to wait for your response before alerting contacts
-            </Text>
-          </View>
-          {editingEscalation ? (
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                defaultValue={(settings.escalationTimeLimit / 60).toString()}
-                onChangeText={updateEscalationTime}
-                onBlur={() => setEditingEscalation(false)}
-                autoFocus
-              />
-              <Text style={styles.inputUnit}>min</Text>
+    <View style={styles.screen}>
+      <StatusBanner connection={mockConnectionStatus} devices={devices} />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Escalation Settings
+          </Text>
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() => setEditingEscalation(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Time before emergency contacts, currently ${formatTime(settings.escalationTimeLimit)}`}
+            accessibilityHint="Double tap to edit the wait time in minutes"
+          >
+            <View style={styles.settingInfo}>
+              <Text style={styles.settingLabel}>Time before emergency contacts</Text>
+              <Text style={styles.settingDescription}>
+                How long to wait for your response before alerting contacts
+              </Text>
+              <Text style={styles.editHint}>Tap to edit</Text>
             </View>
-          ) : (
-            <TouchableOpacity onPress={() => setEditingEscalation(true)}>
+            {editingEscalation ? (
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  defaultValue={(settings.escalationTimeLimit / 60).toString()}
+                  onChangeText={updateEscalationTime}
+                  onBlur={() => setEditingEscalation(false)}
+                  autoFocus
+                  accessibilityLabel="Escalation time in minutes"
+                />
+                <Text style={styles.inputUnit}>min</Text>
+              </View>
+            ) : (
               <Text style={styles.settingValue}>
                 {formatTime(settings.escalationTimeLimit)}
               </Text>
-            </TouchableOpacity>
-          )}
+            )}
+          </TouchableOpacity>
         </View>
-      </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Bathroom Safety Timer</Text>
-        <View style={styles.settingRow}>
-          <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>Check-in window</Text>
-            <Text style={styles.settingDescription}>
-              We'll check in if bathroom sensor shows no exit after this time
-            </Text>
-          </View>
-          {editingBathroom ? (
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                defaultValue={(settings.bathroomTimeLimit / 60).toString()}
-                onChangeText={updateBathroomTime}
-                onBlur={() => setEditingBathroom(false)}
-                autoFocus
-              />
-              <Text style={styles.inputUnit}>min</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Bathroom Safety Timer
+          </Text>
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() => setEditingBathroom(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Bathroom check-in window, currently ${formatTime(settings.bathroomTimeLimit)}`}
+            accessibilityHint="Double tap to edit the check-in window in minutes"
+          >
+            <View style={styles.settingInfo}>
+              <Text style={styles.settingLabel}>Check-in window</Text>
+              <Text style={styles.settingDescription}>
+                We'll check in if bathroom sensor shows no exit after this time
+              </Text>
+              <Text style={styles.editHint}>Tap to edit</Text>
             </View>
-          ) : (
-            <TouchableOpacity onPress={() => setEditingBathroom(true)}>
+            {editingBathroom ? (
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  defaultValue={(settings.bathroomTimeLimit / 60).toString()}
+                  onChangeText={updateBathroomTime}
+                  onBlur={() => setEditingBathroom(false)}
+                  autoFocus
+                  accessibilityLabel="Bathroom check-in window in minutes"
+                />
+                <Text style={styles.inputUnit}>min</Text>
+              </View>
+            ) : (
               <Text style={styles.settingValue}>
                 {formatTime(settings.bathroomTimeLimit)}
               </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Emergency Contacts
+            </Text>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => Alert.alert('Add Contact', 'Contact form coming soon')}
+              accessibilityRole="button"
+              accessibilityLabel="Add emergency contact"
+              accessibilityHint="Contact form coming soon"
+            >
+              <Ionicons name="add-circle" size={28} color={colors.brand} />
             </TouchableOpacity>
+          </View>
+          <Text style={styles.sectionDescription}>
+            Contacts are notified in priority order
+          </Text>
+          {settings.emergencyContacts.map(renderContact)}
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Devices
+            </Text>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() =>
+                Alert.alert('Connect Device', 'Device pairing coming soon')
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Connect Ring device"
+              accessibilityHint="Device pairing coming soon"
+            >
+              <Ionicons name="link-outline" size={24} color={colors.brand} />
+            </TouchableOpacity>
+          </View>
+          {devices.length === 0 ? (
+            <Text style={styles.settingDescription}>No devices connected</Text>
+          ) : (
+            devices.map((device) => (
+              <View
+                key={device.id}
+                style={styles.deviceRow}
+                accessibilityLabel={`${device.name}, ${deviceStatusLabel(device)}`}
+              >
+                <View style={styles.settingInfo}>
+                  <Text style={styles.settingLabel}>{device.name}</Text>
+                  <Text
+                    style={[
+                      styles.deviceStatus,
+                      device.status === 'offline' && styles.deviceOffline,
+                    ]}
+                  >
+                    {deviceStatusLabel(device)}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusDot,
+                    {
+                      backgroundColor:
+                        device.status === 'online'
+                          ? colors.brand
+                          : device.status === 'offline'
+                            ? colors.danger
+                            : colors.textMuted,
+                    },
+                  ]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              </View>
+            ))
           )}
         </View>
-      </View>
 
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Emergency Contacts</Text>
-          <TouchableOpacity
-            onPress={() => Alert.alert('Add Contact', 'Contact form coming soon')}
-          >
-            <Ionicons name="add-circle" size={28} color="#4CAF50" />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.sectionDescription}>
-          Contacts are notified in priority order
-        </Text>
-        {settings.emergencyContacts.map(renderContact)}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Device</Text>
-        <View style={styles.settingRow}>
-          <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>Ring Device ID</Text>
-            <Text style={styles.settingDescription}>
-              {settings.deviceId || 'Not connected'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => Alert.alert('Connect Device', 'Device pairing coming soon')}
-          >
-            <Ionicons name="link-outline" size={24} color="#4CAF50" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-        onPress={saveSettings}
-        disabled={saving}
-      >
-        {saving ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <>
-            <Ionicons name="save-outline" size={20} color="#fff" />
-            <Text style={styles.saveButtonText}>Save Settings</Text>
-          </>
-        )}
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity
+          style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+          onPress={saveSettings}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Save settings"
+          accessibilityState={{ disabled: saving, busy: saving }}
+        >
+          {saving ? (
+            <ActivityIndicator color={colors.textOnBrand} />
+          ) : (
+            <>
+              <Ionicons
+                name="save-outline"
+                size={20}
+                color={colors.textOnBrand}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text style={styles.saveButtonText}>Save Settings</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.backgroundMuted,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.backgroundMuted,
   },
   content: {
     paddingBottom: 32,
@@ -241,10 +352,10 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    color: '#f44336',
+    color: colors.danger,
   },
   section: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     padding: 16,
     marginTop: 12,
   },
@@ -257,19 +368,20 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 12,
   },
   sectionDescription: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 12,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    minHeight: 56,
+    paddingVertical: 12,
   },
   settingInfo: {
     flex: 1,
@@ -278,40 +390,81 @@ const styles = StyleSheet.create({
   settingLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   settingDescription: {
     fontSize: 13,
-    color: '#666',
+    color: colors.textSecondary,
     lineHeight: 18,
+  },
+  editHint: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 6,
   },
   settingValue: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#4CAF50',
+    fontWeight: '700',
+    color: colors.brand,
+    minWidth: 48,
+    minHeight: 48,
+    textAlign: 'right',
+    textAlignVertical: 'center',
+    paddingVertical: 12,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 48,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#4CAF50',
+    borderColor: colors.brand,
     borderRadius: 4,
     padding: 8,
-    width: 60,
+    width: 64,
+    minHeight: 48,
     textAlign: 'center',
     fontSize: 16,
+    color: colors.textPrimary,
   },
   inputUnit: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginLeft: 4,
+  },
+  iconButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 56,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  deviceStatus: {
+    fontSize: 14,
+    color: colors.brand,
+    fontWeight: '600',
+  },
+  deviceOffline: {
+    color: colors.danger,
+  },
+  statusDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   contactCard: {
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
@@ -325,13 +478,13 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#4CAF50',
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
   priorityText: {
-    color: '#fff',
+    color: colors.textOnBrand,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -341,11 +494,11 @@ const styles = StyleSheet.create({
   contactName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.textPrimary,
   },
   contactRelationship: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
   },
   contactDetails: {
     marginLeft: 44,
@@ -357,14 +510,15 @@ const styles = StyleSheet.create({
   },
   contactDetailText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginLeft: 8,
   },
   saveButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: colors.brand,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 56,
     padding: 16,
     margin: 16,
     borderRadius: 8,
@@ -378,7 +532,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   saveButtonText: {
-    color: '#fff',
+    color: colors.textOnBrand,
     fontSize: 16,
     fontWeight: 'bold',
     marginLeft: 8,

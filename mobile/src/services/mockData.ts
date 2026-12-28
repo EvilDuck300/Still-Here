@@ -6,6 +6,8 @@ import {
   CheckInStatus,
   Alert,
   EmergencyContact,
+  DeviceStatus,
+  ConnectionStatus,
 } from '../types';
 
 export const mockUser: User = {
@@ -111,17 +113,60 @@ export const mockEvents: Event[] = [
   },
 ];
 
+/** Demo devices shown by user-assigned name, never by raw device ID in the UI. */
+export const mockDevices: DeviceStatus[] = [
+  {
+    id: 'ring-device-abc123',
+    name: 'Living Room Camera',
+    kind: 'camera',
+    status: 'online',
+  },
+  {
+    id: 'ring-sensor-bath-01',
+    name: 'Bathroom Sensor',
+    kind: 'bathroom_sensor',
+    status: 'online',
+  },
+];
+
+/**
+ * Toggle to `offline` locally to preview offline banners.
+ * Default stays online so the happy path remains the demo default.
+ */
+export const mockConnectionStatus: ConnectionStatus = 'online';
+
+/**
+ * Optional offline-device set for design demos (not used by default loaders).
+ * Swap into Settings.devices to verify device-offline messaging.
+ */
+export const mockDevicesWithOfflineCamera: DeviceStatus[] = [
+  {
+    id: 'ring-device-abc123',
+    name: 'Living Room Camera',
+    kind: 'camera',
+    status: 'offline',
+  },
+  {
+    id: 'ring-sensor-bath-01',
+    name: 'Bathroom Sensor',
+    kind: 'bathroom_sensor',
+    status: 'online',
+  },
+];
+
 export const mockSettings: Settings = {
   escalationTimeLimit: 300,
   bathroomTimeLimit: 1200,
   emergencyContacts: mockEmergencyContacts,
   deviceId: 'ring-device-abc123',
+  devices: mockDevices,
 };
 
 export const mockCheckInStatus: CheckInStatus = {
   isActive: false,
 };
 
+/** Use in place of mockCheckInStatus to exercise the live countdown UI. */
 export const mockActiveCheckIn: CheckInStatus = {
   isActive: true,
   eventId: 'event-active',
@@ -136,7 +181,8 @@ export const mockAlerts: Alert[] = [
     eventId: 'event-002',
     timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     severity: 'high',
-    message: 'Possible seizure detected. User did not respond to check-in.',
+    message:
+      'Unusual movement in Bedroom. No response to check-in.',
     read: true,
   },
   {
@@ -144,7 +190,7 @@ export const mockAlerts: Alert[] = [
     eventId: 'event-001',
     timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     severity: 'medium',
-    message: 'Fall detected in Living Room. User confirmed they are okay.',
+    message: 'Possible fall in Living Room. User confirmed they are okay.',
     read: false,
   },
 ];
