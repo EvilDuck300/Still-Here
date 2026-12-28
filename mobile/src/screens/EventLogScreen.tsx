@@ -11,6 +11,27 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { mockEvents } from '../services/mockData';
 import { Event } from '../types';
+import { colors } from '../theme/colors';
+import {
+  formatEventStatusLabel,
+  formatEventTypeLabel,
+} from '../utils/eventLabels';
+
+function statusBadgeColors(status: Event['status']): { bg: string; text: string } {
+  switch (status) {
+    case 'user_ok':
+    case 'resolved':
+      return { bg: colors.badgeOkBg, text: colors.badgeOkText };
+    case 'escalated':
+      return { bg: colors.badgeDangerBg, text: colors.badgeDangerText };
+    case 'checking_in':
+      return { bg: colors.badgeWarnBg, text: colors.badgeWarnText };
+    case 'detected':
+      return { bg: colors.badgeInfoBg, text: colors.badgeInfoText };
+    default:
+      return { bg: colors.backgroundMuted, text: colors.textSecondary };
+  }
+}
 
 export default function EventLogScreen() {
   const [events, setEvents] = useState<Event[]>([]);
@@ -54,31 +75,6 @@ export default function EventLogScreen() {
     }
   };
 
-  const getStatusColor = (status: Event['status']) => {
-    switch (status) {
-      case 'user_ok':
-        return '#4CAF50';
-      case 'escalated':
-        return '#f44336';
-      case 'checking_in':
-        return '#ff9800';
-      case 'detected':
-        return '#2196F3';
-      case 'resolved':
-        return '#4CAF50';
-      default:
-        return '#999';
-    }
-  };
-
-  const formatEventType = (type: Event['type']) => {
-    return type.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-  };
-
-  const formatStatus = (status: Event['status']) => {
-    return status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-  };
-
   const formatDuration = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -107,25 +103,49 @@ export default function EventLogScreen() {
 
   const renderEvent = ({ item }: { item: Event }) => {
     const isExpanded = expandedId === item.id;
+    const typeLabel = formatEventTypeLabel(item.type);
+    const statusLabel = formatEventStatusLabel(item.status);
+    const badge = statusBadgeColors(item.status);
+    const when = `${formatDate(item.timestamp)} at ${formatTime(item.timestamp)}`;
 
     return (
       <TouchableOpacity
         style={styles.eventCard}
         onPress={() => setExpandedId(isExpanded ? null : item.id)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isExpanded }}
+        accessibilityLabel={`${typeLabel}. ${statusLabel}. ${when}.`}
+        accessibilityHint={
+          isExpanded ? 'Collapse event details' : 'Expand event details'
+        }
       >
         <View style={styles.eventHeader}>
           <View style={styles.eventIconContainer}>
-            <Ionicons name={getEventIcon(item.type)} size={24} color="#4CAF50" />
+            <Ionicons
+              name={getEventIcon(item.type)}
+              size={24}
+              color={colors.brand}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
           </View>
           <View style={styles.eventHeaderText}>
-            <Text style={styles.eventType}>{formatEventType(item.type)}</Text>
-            <Text style={styles.eventDate}>
-              {formatDate(item.timestamp)} at {formatTime(item.timestamp)}
+            <Text style={styles.eventType}>{typeLabel}</Text>
+            <Text style={styles.eventDate}>{when}</Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.statusText, { color: badge.text }]}>
+              {statusLabel}
             </Text>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-            <Text style={styles.statusText}>{formatStatus(item.status)}</Text>
-          </View>
+          <Ionicons
+            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color={colors.textMuted}
+            style={styles.chevron}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
         </View>
 
         {isExpanded && (
@@ -142,7 +162,9 @@ export default function EventLogScreen() {
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Response:</Text>
                 <Text style={styles.detailValue}>
-                  {item.userResponse === 'acknowledged' ? 'User confirmed okay' : 'No response'}
+                  {item.userResponse === 'acknowledged'
+                    ? 'You confirmed okay'
+                    : 'No response'}
                 </Text>
               </View>
             )}
@@ -161,7 +183,11 @@ export default function EventLogScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#4CAF50" />
+        <ActivityIndicator
+          size="large"
+          color={colors.brand}
+          accessibilityLabel="Loading event history"
+        />
       </View>
     );
   }
@@ -169,7 +195,9 @@ export default function EventLogScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Event History</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          Event History
+        </Text>
         <Text style={styles.headerSubtitle}>
           {events.length} {events.length === 1 ? 'event' : 'events'} recorded
         </Text>
@@ -177,7 +205,13 @@ export default function EventLogScreen() {
 
       {events.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="document-outline" size={64} color="#ccc" />
+          <Ionicons
+            name="document-outline"
+            size={64}
+            color={colors.textMuted}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
           <Text style={styles.emptyText}>No events yet</Text>
           <Text style={styles.emptySubtext}>
             Your event history will appear here
@@ -192,6 +226,7 @@ export default function EventLogScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
+          accessibilityLabel="Event history list"
         />
       )}
     </View>
@@ -201,7 +236,7 @@ export default function EventLogScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.backgroundMuted,
   },
   centerContainer: {
     flex: 1,
@@ -209,26 +244,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.border,
   },
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 4,
   },
   listContent: {
     padding: 16,
   },
   eventCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     borderRadius: 8,
     padding: 16,
     marginBottom: 12,
@@ -246,7 +281,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#e8f5e9',
+    backgroundColor: colors.brandLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -257,28 +292,31 @@ const styles = StyleSheet.create({
   eventType: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.textPrimary,
   },
   eventDate: {
     fontSize: 13,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   statusBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 6,
     borderRadius: 12,
+    maxWidth: 120,
   },
   statusText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  chevron: {
+    marginLeft: 8,
   },
   eventDetails: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: colors.border,
   },
   detailRow: {
     flexDirection: 'row',
@@ -287,12 +325,12 @@ const styles = StyleSheet.create({
   detailLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: colors.textSecondary,
     width: 90,
   },
   detailValue: {
     fontSize: 14,
-    color: '#333',
+    color: colors.textPrimary,
     flex: 1,
   },
   emptyContainer: {
@@ -304,12 +342,12 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#999',
+    color: colors.textSecondary,
     marginTop: 16,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#ccc',
+    color: colors.textMuted,
     marginTop: 8,
     textAlign: 'center',
   },

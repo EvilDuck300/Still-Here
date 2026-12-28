@@ -6,10 +6,14 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableOpacity,
+  Alert,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mockMedicationInfo, mockUser, mockEvents } from '../services/mockData';
 import { MedicationInfo, Event } from '../types';
+import { colors } from '../theme/colors';
+import { formatEventTypeLabel } from '../utils/eventLabels';
 
 export default function EMSInfoScreen() {
   const [medicationInfo, setMedicationInfo] = useState<MedicationInfo | null>(null);
@@ -42,20 +46,79 @@ export default function EMSInfoScreen() {
     return `${secs} sec`;
   };
 
+  const eventStatusLine = (event: Event) => {
+    if (event.status === 'user_ok' || event.userResponse === 'acknowledged') {
+      return 'Most recent event · Resolved, user confirmed okay';
+    }
+    if (event.status === 'checking_in' || event.status === 'detected') {
+      return 'Ongoing · check-in in progress';
+    }
+    if (event.status === 'escalated') {
+      return 'Most recent event · Contacts were notified';
+    }
+    return 'Most recent event';
+  };
+
+  /**
+   * Product rule: Still Here never calls 911 without a person confirming.
+   * This opens the phone dialer only after the user confirms in the dialog.
+   * It does not auto-dial. Team can change this behavior later.
+   */
+  const handleCall911 = () => {
+    Alert.alert(
+      'Call 911?',
+      'Still Here will open your phone dialer. You place the call. The app will not dial 911 by itself.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Open dialer',
+          style: 'destructive',
+          onPress: () => {
+            Linking.openURL('tel:911').catch((error) => {
+              console.error('Failed to open dialer:', error);
+              Alert.alert(
+                'Could not open dialer',
+                'Please dial 911 on your phone if this is an emergency.'
+              );
+            });
+          },
+        },
+      ]
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#4CAF50" />
+        <ActivityIndicator
+          size="large"
+          color={colors.brand}
+          accessibilityLabel="Loading emergency information"
+        />
       </View>
     );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.warningBanner}>
-        <Ionicons name="medical" size={24} color="#fff" />
+      <View
+        style={styles.warningBanner}
+        accessibilityRole="header"
+        accessibilityLabel="For emergency responders"
+      >
+        <Ionicons
+          name="medical"
+          size={24}
+          color={colors.textOnDanger}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
         <Text style={styles.warningText}>For Emergency Responders</Text>
       </View>
+
+      <Text style={styles.disclaimer}>
+        Still Here is not a medical device. Information below is provided by the user.
+      </Text>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Patient Information</Text>
@@ -67,11 +130,12 @@ export default function EMSInfoScreen() {
 
       {currentEvent && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Current Event</Text>
+          <Text style={styles.sectionTitle}>Most Recent Event</Text>
+          <Text style={styles.eventStatus}>{eventStatusLine(currentEvent)}</Text>
           <View style={styles.infoRow}>
             <Text style={styles.label}>Type:</Text>
             <Text style={[styles.value, styles.eventType]}>
-              {currentEvent.type.replace('_', ' ').toUpperCase()}
+              {formatEventTypeLabel(currentEvent.type)}
             </Text>
           </View>
           <View style={styles.infoRow}>
@@ -92,11 +156,17 @@ export default function EMSInfoScreen() {
       )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Current Medications</Text>
-        {medicationInfo?.currentMedications.map((med, index) => (
+        <Text style={styles.sectionTitle}>Allergies</Text>
+        {medicationInfo?.allergies.map((allergy, index) => (
           <View key={index} style={styles.listItem}>
-            <Ionicons name="medical-outline" size={16} color="#4CAF50" />
-            <Text style={styles.listText}>{med}</Text>
+            <Ionicons
+              name="alert-circle-outline"
+              size={16}
+              color={colors.danger}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={[styles.listText, styles.allergy]}>{allergy}</Text>
           </View>
         ))}
       </View>
@@ -105,18 +175,30 @@ export default function EMSInfoScreen() {
         <Text style={styles.sectionTitle}>Rescue Medications</Text>
         {medicationInfo?.rescueMedications.map((med, index) => (
           <View key={index} style={styles.listItem}>
-            <Ionicons name="warning-outline" size={16} color="#ff9800" />
+            <Ionicons
+              name="warning-outline"
+              size={16}
+              color={colors.warning}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <Text style={[styles.listText, styles.rescueMed]}>{med}</Text>
           </View>
         ))}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Allergies</Text>
-        {medicationInfo?.allergies.map((allergy, index) => (
+        <Text style={styles.sectionTitle}>Current Medications</Text>
+        {medicationInfo?.currentMedications.map((med, index) => (
           <View key={index} style={styles.listItem}>
-            <Ionicons name="alert-circle-outline" size={16} color="#f44336" />
-            <Text style={[styles.listText, styles.allergy]}>{allergy}</Text>
+            <Ionicons
+              name="medical-outline"
+              size={16}
+              color={colors.brand}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={styles.listText}>{med}</Text>
           </View>
         ))}
       </View>
@@ -125,14 +207,32 @@ export default function EMSInfoScreen() {
         <Text style={styles.sectionTitle}>Medical History</Text>
         {medicationInfo?.medicalHistory.map((item, index) => (
           <View key={index} style={styles.listItem}>
-            <Ionicons name="document-text-outline" size={16} color="#666" />
+            <Ionicons
+              name="document-text-outline"
+              size={16}
+              color={colors.textSecondary}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
             <Text style={styles.listText}>{item}</Text>
           </View>
         ))}
       </View>
 
-      <TouchableOpacity style={styles.callButton}>
-        <Ionicons name="call" size={24} color="#fff" />
+      <TouchableOpacity
+        style={styles.callButton}
+        onPress={handleCall911}
+        accessibilityRole="button"
+        accessibilityLabel="Call 911"
+        accessibilityHint="Asks for confirmation, then opens the phone dialer. The app does not dial by itself."
+      >
+        <Ionicons
+          name="call"
+          size={24}
+          color={colors.textOnDanger}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
         <Text style={styles.callButtonText}>CALL 911</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -142,7 +242,7 @@ export default function EMSInfoScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   content: {
     paddingBottom: 32,
@@ -153,27 +253,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   warningBanner: {
-    backgroundColor: '#f44336',
+    backgroundColor: colors.danger,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   warningText: {
-    color: '#fff',
+    color: colors.textOnDanger,
     fontSize: 18,
     fontWeight: 'bold',
     marginLeft: 8,
   },
+  disclaimer: {
+    fontSize: 13,
+    color: colors.textMuted,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    lineHeight: 18,
+  },
   section: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.border,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
+    marginBottom: 12,
+  },
+  eventStatus: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textSecondary,
     marginBottom: 12,
   },
   infoRow: {
@@ -183,17 +296,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#666',
+    color: colors.textSecondary,
     width: 100,
   },
   value: {
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
     flex: 1,
   },
   eventType: {
     fontWeight: 'bold',
-    color: '#f44336',
+    color: colors.danger,
   },
   listItem: {
     flexDirection: 'row',
@@ -203,7 +316,7 @@ const styles = StyleSheet.create({
   },
   listText: {
     fontSize: 15,
-    color: '#333',
+    color: colors.textPrimary,
     marginLeft: 8,
     flex: 1,
   },
@@ -211,14 +324,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   allergy: {
-    fontWeight: '600',
-    color: '#f44336',
+    fontWeight: '700',
+    color: colors.danger,
   },
   callButton: {
-    backgroundColor: '#f44336',
+    backgroundColor: colors.danger,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 56,
     padding: 16,
     margin: 16,
     borderRadius: 8,
@@ -229,7 +343,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3.84,
   },
   callButtonText: {
-    color: '#fff',
+    color: colors.textOnDanger,
     fontSize: 18,
     fontWeight: 'bold',
     marginLeft: 8,

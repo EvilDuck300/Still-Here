@@ -2,6 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../theme/colors';
 
 import CheckInScreen from '../screens/CheckInScreen';
 import CaregiverHomeScreen from '../screens/CaregiverHomeScreen';
@@ -41,41 +42,63 @@ export default function AppNavigator() {
 
             return <Ionicons name={iconName} size={size} color={color} />;
           },
-          tabBarActiveTintColor: '#4CAF50',
-          tabBarInactiveTintColor: 'gray',
+          tabBarActiveTintColor: colors.brand,
+          tabBarInactiveTintColor: colors.textMuted,
           headerStyle: {
-            backgroundColor: '#4CAF50',
+            backgroundColor: colors.brand,
           },
-          headerTintColor: '#fff',
+          headerTintColor: colors.textOnBrand,
           headerTitleStyle: {
             fontWeight: 'bold',
+          },
+          tabBarStyle: {
+            minHeight: 56,
+          },
+          tabBarLabelStyle: {
+            fontSize: 12,
+            fontWeight: '600',
           },
         })}
       >
         <Tab.Screen
           name="CheckIn"
           component={CheckInScreen}
-          options={{ title: 'Check In' }}
+          options={{
+            title: 'Check In',
+            tabBarAccessibilityLabel: 'Check In tab',
+          }}
         />
         <Tab.Screen
           name="CaregiverHome"
           component={CaregiverHomeScreen}
-          options={{ title: 'Alerts' }}
+          options={{
+            title: 'Alerts',
+            tabBarAccessibilityLabel: 'Alerts tab',
+          }}
         />
         <Tab.Screen
           name="EMSInfo"
           component={EMSInfoScreen}
-          options={{ title: 'EMS Info' }}
+          options={{
+            title: 'EMS Info',
+            tabBarAccessibilityLabel: 'EMS Info tab',
+          }}
         />
         <Tab.Screen
           name="EventLog"
           component={EventLogScreen}
-          options={{ title: 'Event Log' }}
+          options={{
+            title: 'Event Log',
+            tabBarAccessibilityLabel: 'Event Log tab',
+          }}
         />
         <Tab.Screen
           name="Settings"
           component={SettingsScreen}
-          options={{ title: 'Settings' }}
+          options={{
+            title: 'Settings',
+            tabBarAccessibilityLabel: 'Settings tab',
+          }}
         />
       </Tab.Navigator>
     </NavigationContainer>
